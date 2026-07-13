@@ -147,6 +147,10 @@ thing protecting them at rest.
 - `brew install --HEAD tbvdm/tap/sigtop` (verified against Signal Desktop 8.18, schema 1730)
 - Python ≥3.13, `uv`
 
+## License
+
+Proprietary — all rights reserved. See [LICENSE](LICENSE). Copyright © 2026 junxit.
+
 ## Tests
 
 ```bash
