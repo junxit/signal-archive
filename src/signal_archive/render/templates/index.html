@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Signal archive{% endblock %}
+{% block content %}
+<h1>Signal archive</h1>
+<div class="sub">{{ convs|length }} conversations &middot; generated {{ generated }}</div>
+<ul class="convs">
+  {% for c in convs %}
+  <li>
+    <a href="{{ c.file }}">
+      <span>{{ c.title or "(unnamed)" }}{% if c.kind == "group" %} &middot; group{% endif %}</span>
+      <span class="n">{{ "{:,}".format(c.n) }} &middot; {{ c.last_at | ts }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

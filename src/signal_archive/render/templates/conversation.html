@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ conv.title or "Conversation" }}{% endblock %}
+{% block content %}
+<a class="back" href="index.html">&larr; all conversations</a>
+<h1>{{ conv.title or "(unnamed)" }}</h1>
+<div class="sub">{{ "{:,}".format(conv.n) }} messages</div>
+
+{% set ns = namespace(day="") %}
+{% for m in messages %}
+  {% set d = m.sent_at | day %}
+  {% if d != ns.day %}<div class="day">{{ d }}</div>{% set ns.day = d %}{% endif %}
+
+  <div class="msg {{ 'self' if m.author_key == 'self' else 'other' }}">
+    <div class="bubble">
+      {% if m.author_key != 'self' and conv.kind == 'group' %}
+        <div class="who">{{ m.author_name or "unknown" }}</div>
+      {% endif %}
+
+      {% if m.quote_text %}<div class="quote">{{ m.quote_text }}</div>{% endif %}
+
+      {% if m.body %}<div class="body">{{ m.body }}</div>{% endif %}
+
+      {% for a in m.media %}
+        <div class="media">
+        {% if a.content_type and a.content_type.startswith('image/') %}
+          <img src="{{ media_prefix }}/{{ a.rel_path }}" alt="{{ a.file_name or 'image' }}" loading="lazy">
+        {% elif a.content_type and a.content_type.startswith('video/') %}
+          <video controls preload="none" src="{{ media_prefix }}/{{ a.rel_path }}"></video>
+        {% elif a.content_type and a.content_type.startswith('audio/') %}
+          <audio controls preload="none" src="{{ media_prefix }}/{{ a.rel_path }}"></audio>
+        {% else %}
+          <a class="file" href="{{ media_prefix }}/{{ a.rel_path }}">&#128206; {{ a.file_name or "attachment" }}</a>
+        {% endif %}
+        </div>
+      {% endfor %}
+
+      {% if m.reactions %}
+        <div class="reactions">
+          {% for r in m.reactions %}{{ r.emoji }}{% if r.n > 1 %}{{ r.n }}{% endif %} {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if m.versions %}
+        <details class="versions">
+          <summary>edited &middot; {{ m.versions|length }} earlier version{{ "s" if m.versions|length > 1 }}</summary>
+          {% for v in m.versions %}<div class="old">{{ v.body }}</div>{% endfor %}
+        </details>
+      {% endif %}
+
+      {% if m.body_redacted_in_signal %}
+        <div class="tag">deleted in Signal &middot; retained here</div>
+      {% elif m.is_deleted_for_everyone %}
+        <div class="tag">deleted for everyone</div>
+      {% endif %}
+      {% if not m.present_in_signal %}
+        <div class="tag">no longer in Signal{% if m.vanish_reason == 'expired' %} &middot; likely expired{% endif %}</div>
+      {% endif %}
+
+      <div class="when">{{ m.sent_at | ts }}</div>
+    </div>
+  </div>
+{% endfor %}
+{% endblock %}

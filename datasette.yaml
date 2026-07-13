@@ -1,0 +1,114 @@
+title: Signal archive
+description_html: |
+  <p>Local archive of Signal Desktop messages. <strong>Append-and-enrich</strong>: it retains
+  edits, withdrawn reactions, deleted-for-everyone bodies, and messages that have since
+  expired out of Signal. Full-text search is on the <code>messages</code> table.</p>
+
+databases:
+  archive:
+    tables:
+      messages:
+        sort_desc: sent_at
+        # The raw JSON and fingerprint columns are for provenance, not for reading.
+        hidden_columns: [src_json, content_fingerprint, body_hash, signal_id, msg_rowid]
+        facets: [conv_key, author_key, type, present_in_signal, is_edited]
+      message_json_history:
+        hidden: true
+      sync_events:
+        sort_desc: id
+      conversation_aliases:
+        hidden: true
+
+    queries:
+      search:
+        title: Search all messages
+        description: Full-text search across every message body.
+        sql: |-
+          SELECT
+            datetime(m.sent_at / 1000, 'unixepoch')     AS when_sent,
+            COALESCE(c.title, m.conv_key)               AS conversation,
+            CASE WHEN m.author_key = 'self' THEN 'me'
+                 ELSE COALESCE(a.title, m.author_key) END AS author,
+            m.body,
+            m.is_edited,
+            CASE WHEN m.present_in_signal = 0 THEN 'gone from Signal' ELSE '' END AS status
+          FROM messages_fts
+          JOIN messages m ON m.msg_rowid = messages_fts.rowid
+          LEFT JOIN conversations c ON c.conv_key = m.conv_key
+          LEFT JOIN conversations a ON a.conv_key = m.author_key
+          WHERE messages_fts MATCH :q
+          ORDER BY m.sent_at DESC
+          LIMIT 200
+
+      conversation:
+        title: Read a conversation
+        description: Every message in one conversation, oldest first.
+        sql: |-
+          SELECT
+            datetime(m.sent_at / 1000, 'unixepoch') AS when_sent,
+            CASE WHEN m.author_key = 'self' THEN 'me'
+                 ELSE COALESCE(a.title, m.author_key) END AS author,
+            m.body,
+            (SELECT group_concat(emoji, ' ') FROM reactions r
+              WHERE r.msg_key = m.msg_key AND r.is_current = 1) AS reactions,
+            (SELECT COUNT(*) FROM attachments at
+              WHERE at.msg_key = m.msg_key AND at.media_sha256 IS NOT NULL) AS media
+          FROM messages m
+          LEFT JOIN conversations c ON c.conv_key = m.conv_key
+          LEFT JOIN conversations a ON a.conv_key = m.author_key
+          WHERE COALESCE(c.title, m.conv_key) LIKE '%' || :name || '%'
+          ORDER BY m.sent_at
+          LIMIT 1000
+
+      retained_beyond_signal:
+        title: Things Signal no longer has
+        description: |
+          Messages this archive still holds that Signal itself has dropped — expired
+          disappearing messages, and bodies deleted for everyone after we archived them.
+        sql: |-
+          SELECT
+            datetime(m.sent_at / 1000, 'unixepoch') AS when_sent,
+            COALESCE(c.title, m.conv_key)           AS conversation,
+            CASE WHEN m.author_key = 'self' THEN 'me'
+                 ELSE COALESCE(a.title, m.author_key) END AS author,
+            m.body,
+            CASE
+              WHEN m.body_redacted_in_signal = 1 THEN 'body deleted in Signal, kept here'
+              WHEN m.vanish_reason = 'expired'   THEN 'disappearing message, expired'
+              ELSE 'no longer in Signal'
+            END AS why
+          FROM messages m
+          LEFT JOIN conversations c ON c.conv_key = m.conv_key
+          LEFT JOIN conversations a ON a.conv_key = m.author_key
+          WHERE m.present_in_signal = 0 OR m.body_redacted_in_signal = 1
+          ORDER BY m.sent_at DESC
+
+      edit_history:
+        title: Edited messages, with every version
+        sql: |-
+          SELECT
+            datetime(m.sent_at / 1000, 'unixepoch') AS when_sent,
+            COALESCE(c.title, m.conv_key)           AS conversation,
+            m.body                                  AS current_body,
+            v.body                                  AS earlier_version,
+            v.origin
+          FROM messages m
+          JOIN message_versions v ON v.msg_key = m.msg_key AND v.body_hash != m.body_hash
+          LEFT JOIN conversations c ON c.conv_key = m.conv_key
+          WHERE m.is_edited = 1
+          ORDER BY m.sent_at DESC
+
+      busiest:
+        title: Conversations by volume
+        sql: |-
+          SELECT
+            COALESCE(c.title, m.conv_key) AS conversation,
+            c.kind,
+            COUNT(*)                                        AS messages,
+            SUM(m.author_key = 'self')                      AS from_me,
+            date(MIN(m.sent_at) / 1000, 'unixepoch')        AS first,
+            date(MAX(m.sent_at) / 1000, 'unixepoch')        AS last
+          FROM messages m
+          LEFT JOIN conversations c ON c.conv_key = m.conv_key
+          GROUP BY m.conv_key
+          ORDER BY messages DESC

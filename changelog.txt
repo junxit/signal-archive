@@ -1,0 +1,42 @@
+# Changelog
+
+## 0.1.0 — 2026-07-13
+
+Initial release.
+
+feat: append-and-enrich merge engine
+  Deduplicates on a derived msg_key = sha256(conv_key ‖ author_key ‖ sent_at) rather than
+  Signal's messages.id, which is a client-local UUID that regenerates on re-link and would
+  silently duplicate the entire archive. Mirrors Signal's own messages_duplicate_check
+  index. Verified against a live database: no collisions.
+
+  The archive is a superset of every state ever observed. It retains superseded bodies
+  after an edit (even when Signal never recorded the edit), withdrawn reactions, bodies
+  deleted for everyone, and messages that have expired out of Signal entirely. Uses only
+  INSERT ... ON CONFLICT DO UPDATE; a test asserts INSERT OR IGNORE / INSERT OR REPLACE
+  appear nowhere in src/.
+
+feat: in-house attachment decryption
+  Signal encrypts attachments at rest (AES-256-CBC + HMAC-SHA256 under a per-blob
+  localKey). Decrypts and content-addresses them by the sha256 of the plaintext, storing
+  each blob once. Verified against Signal's own recorded plaintextHash.
+
+feat: sigtop used only as a database decryptor
+  Its message JSON drops the id, body, and timestamps (Signal migration
+  1270-normalize-messages), and its attachment exporter handles only attachmentType=
+  'attachment', skipping most attachment rows in practice. Neither exporter is used.
+
+feat: full scan every run, gated on a content fingerprint
+  A sent_at watermark is unsafe: mutations do not move sent_at, sent_at is the sender's
+  clock and can arrive below a prior watermark, and vanish detection needs the full id set.
+  The fingerprint (message JSON minus delivery-receipt churn) makes unchanged rows free —
+  a steady-state sync writes nothing.
+
+feat: Datasette and static HTML views over one shared media store
+  The HTML renderer links into media/ by relative path, so it duplicates no media bytes.
+
+feat: safety rails
+  Refuses to run while Signal Desktop is open; read-only against Signal's directory;
+  sanity gate aborts if the message count drops >20% vs the last run (a re-link or reset);
+  media written before the transaction commits so a crash can only orphan a file, never
+  dangle a row; schema guard aborts on an unrecognised Signal migration.

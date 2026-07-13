@@ -1,0 +1,36 @@
+# Signal archive configuration.
+
+[paths]
+# Signal Desktop's data directory. Read-only — the archive never writes here.
+signal_dir = "~/Library/Application Support/Signal"
+
+archive_db = "archive.db"
+media_dir = "media"
+work_dir = "work"
+backup_dir = "backups"
+html_out = "out/html"
+
+[sync]
+# Retain disappearing messages after Signal expires them.
+#
+# true  = the archive is monotone: nothing is ever removed, so any bug is recoverable.
+#         It also permanently retains messages the *sender* expected to vanish.
+# false = does NOT delete anything during sync. Deletion lives only in the separate
+#         `purge` command, which is --confirm gated. Sync never destroys data.
+archive_disappearing = true
+
+# Abort the sync if the snapshot's message count drops by more than this percentage
+# versus the last successful run. Catches a Signal re-link or DB reset before it
+# flags the entire archive as vanished.
+sanity_drop_pct = 20
+
+# Signal's schema version (PRAGMA user_version) that this code was written against.
+# A higher version aborts the sync unless --allow-unknown-schema: Signal migrates
+# often, and a loud failure beats a silent mis-parse.
+known_signal_schema = 1730
+
+# message_attachments (and thus exact message->blob linkage) requires >= 1360.
+min_signal_schema = 1360
+
+# Delete the decrypted work/snapshot.db after a successful run.
+delete_snapshot = true

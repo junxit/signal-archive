@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Signal archive{% endblock %}</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --fg: #1a1a1a; --muted: #6b6b6b; --line: #e4e4e2;
+    --card: #ffffff; --self: #e7f0fe; --other: #f2f2f0; --accent: #2b6cb0;
+    --warn: #8a5a00; --warn-bg: #fdf6e3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181a; --fg: #e8e8e6; --muted: #9a9a97; --line: #2e2f32;
+      --card: #1e1f22; --self: #1e3a5f; --other: #26272b; --accent: #7fb3e8;
+      --warn: #e0b354; --warn-bg: #2a2416;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 2rem 1.25rem 5rem; }
+  a { color: var(--accent); }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+  .sub { color: var(--muted); font-size: .875rem; margin-bottom: 2rem; }
+  .back { display: inline-block; margin-bottom: 1.5rem; font-size: .875rem; }
+
+  ul.convs { list-style: none; padding: 0; margin: 0; }
+  ul.convs li { border-bottom: 1px solid var(--line); }
+  ul.convs a {
+    display: flex; justify-content: space-between; gap: 1rem; align-items: baseline;
+    padding: .8rem .25rem; text-decoration: none; color: var(--fg);
+  }
+  ul.convs a:hover { background: var(--card); }
+  ul.convs .n { color: var(--muted); font-size: .8125rem; white-space: nowrap; }
+
+  .day {
+    text-align: center; color: var(--muted); font-size: .75rem; text-transform: uppercase;
+    letter-spacing: .06em; margin: 2rem 0 1rem;
+  }
+  .msg { margin: .5rem 0; display: flex; }
+  .msg.self { justify-content: flex-end; }
+  .bubble {
+    max-width: 78%; padding: .55rem .8rem; border-radius: 14px;
+    background: var(--other); overflow-wrap: anywhere;
+  }
+  .msg.self .bubble { background: var(--self); }
+  .who { font-size: .75rem; color: var(--muted); margin-bottom: .2rem; }
+  .when { font-size: .6875rem; color: var(--muted); margin-top: .3rem; }
+  .body { white-space: pre-wrap; }
+  .quote {
+    border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .6rem;
+    margin-bottom: .4rem; font-size: .875rem; color: var(--muted);
+  }
+  .media img, .media video { max-width: 100%; border-radius: 8px; margin-top: .45rem; display: block; }
+  .file { display: inline-block; margin-top: .4rem; font-size: .875rem; }
+  .reactions { margin-top: .35rem; font-size: .875rem; }
+  .tag {
+    display: inline-block; font-size: .6875rem; padding: .1rem .4rem; border-radius: 4px;
+    background: var(--warn-bg); color: var(--warn); margin-top: .35rem;
+  }
+  details.versions { margin-top: .35rem; font-size: .8125rem; }
+  details.versions summary { cursor: pointer; color: var(--muted); }
+  details.versions .old {
+    white-space: pre-wrap; color: var(--muted); border-left: 2px solid var(--line);
+    padding-left: .6rem; margin-top: .35rem; text-decoration: line-through;
+  }
+</style>
+</head>
+<body><div class="wrap">{% block content %}{% endblock %}</div></body>
+</html>

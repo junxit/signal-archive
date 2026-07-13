@@ -1,0 +1,39 @@
+# The archive is a PLAINTEXT copy of every Signal message. Never commit it.
+#
+# Sidecars are matched by wildcard, not by name: archive_db is configurable in
+# config.toml, and a -wal file holds committed rows not yet checkpointed into the
+# main database — that is, message bodies.
+archive.db
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Decrypted working snapshot — a full plaintext copy of the Signal database.
+work/
+
+# Content-addressed media store (decrypted attachments).
+media/
+
+# Rendered output and pre-migration backups.
+out/
+backups/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Local environment and OS cruft.
+.env
+.env.*
+!.env.example
+.DS_Store
