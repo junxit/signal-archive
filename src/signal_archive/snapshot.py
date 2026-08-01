@@ -9,16 +9,49 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import extract
 from .config import Config
-from .db import open_snapshot
+from .db import columns, open_snapshot
 
 
 class SnapshotError(RuntimeError):
-    """Raised when a snapshot cannot be produced or fails validation."""
+    """Raised when a snapshot cannot be produced or fails validation.
+
+    Attributes:
+        schema: Signal's ``user_version``, when it was read before the failure. ``None``
+            for failures that happen before or independently of the schema read.
+    """
+
+    schema: int | None = None
 
 
 class SanityGateError(SnapshotError):
     """Raised when the snapshot looks implausibly small versus the previous run."""
+
+
+class SchemaVersionError(SnapshotError):
+    """Raised when Signal's schema version falls outside the verified range."""
+
+    def __init__(self, message: str, *, schema: int) -> None:
+        super().__init__(message)
+        self.schema = schema
+
+
+class SchemaContractError(SnapshotError):
+    """Raised when the snapshot lacks a column this code reads.
+
+    Never bypassable by ``--allow-unknown-schema``: a missing column produces exactly the
+    silent mis-parse the schema guard exists to prevent.
+
+    Attributes:
+        schema: Signal's ``user_version``.
+        missing: The absent ``table.column`` names.
+    """
+
+    def __init__(self, message: str, *, schema: int, missing: list[str]) -> None:
+        super().__init__(message)
+        self.schema = schema
+        self.missing = missing
 
 
 @dataclass(frozen=True)
@@ -52,14 +85,70 @@ def signal_is_running() -> bool:
 
 
 def sigtop_version() -> str:
-    """Return the installed sigtop version string."""
-    if shutil.which("sigtop") is None:
+    """Return an identifier for the installed sigtop, for the run's provenance record.
+
+    sigtop has no version command — ``-v``, ``version``, and ``help`` all exit non-zero —
+    so this records the Homebrew version when sigtop was installed that way, and otherwise
+    a hash of the binary. Never returns an error string: a wrong value in
+    ``sync_runs.sigtop_version`` is worse than an honest ``unknown``.
+
+    Raises:
+        SnapshotError: If sigtop is not installed.
+    """
+    path = shutil.which("sigtop")
+    if path is None:
         raise SnapshotError(
             "sigtop is not installed. Install it with:\n"
             "    brew install --HEAD tbvdm/tap/sigtop"
         )
-    proc = subprocess.run(["sigtop", "-v"], capture_output=True, text=True)
-    return (proc.stdout or proc.stderr).strip() or "unknown"
+
+    try:
+        brew = subprocess.run(
+            ["brew", "list", "--versions", "sigtop"], capture_output=True, text=True
+        )
+    except OSError:
+        brew = None
+    if brew is not None and brew.returncode == 0:
+        # "sigtop HEAD-12f3a3c" -> "HEAD-12f3a3c"
+        parts = brew.stdout.split()
+        if len(parts) >= 2:
+            return parts[1]
+
+    try:
+        return f"sha256:{hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]}"
+    except OSError:
+        return "unknown"
+
+
+def check_schema_contract(conn: sqlite3.Connection) -> list[str]:
+    """Return the columns this code reads that the snapshot does not have.
+
+    Signal's ``user_version`` records that *a* migration ran, not whether it broke
+    anything. This checks what actually matters: whether every column the extractor reads
+    is still present. It is the real guard; the version number is only a record of which
+    schemas have been reviewed by a human.
+
+    Args:
+        conn: A read-only snapshot connection.
+
+    Returns:
+        Missing names as ``table.column``, or ``table.*`` when the table itself is gone.
+        Empty when the snapshot satisfies the contract.
+    """
+    required = {
+        "items": extract.ITEM_COLUMNS,
+        "conversations": extract.CONVERSATION_COLUMNS,
+        "messages": extract.REQUIRED_MESSAGE_COLUMNS,
+        "message_attachments": extract.ATTACHMENT_COLUMNS,
+    }
+    missing: list[str] = []
+    for table, wanted in required.items():
+        have = columns(conn, table)
+        if not have:
+            missing.append(f"{table}.*")
+            continue
+        missing.extend(f"{table}.{col}" for col in wanted if col not in have)
+    return missing
 
 
 def export(cfg: Config) -> Path:
@@ -111,7 +200,9 @@ def inspect(cfg: Config, path: Path, *, allow_unknown_schema: bool = False) -> S
         Metadata about the snapshot.
 
     Raises:
-        SnapshotError: If the schema is too old, or newer than known and not allowed.
+        SchemaVersionError: If the schema is too old, or newer than verified and not
+            allowed.
+        SchemaContractError: If a column this code reads is absent. Not bypassable.
     """
     digest = hashlib.sha256()
     with path.open("rb") as fh:
@@ -123,16 +214,40 @@ def inspect(cfg: Config, path: Path, *, allow_unknown_schema: bool = False) -> S
         schema = conn.execute("PRAGMA user_version").fetchone()[0]
 
         if schema < cfg.min_signal_schema:
-            raise SnapshotError(
+            raise SchemaVersionError(
                 f"Signal schema {schema} predates message_attachments "
-                f"(need >= {cfg.min_signal_schema}). This code cannot read it."
+                f"(need >= {cfg.min_signal_schema}). This code cannot read it.",
+                schema=schema,
             )
+
+        # Checked on every run, not only unknown versions: a column can also go missing
+        # on a schema this code has already reviewed.
+        missing = check_schema_contract(conn)
+        if missing:
+            listed = "".join(f"    {name}\n" for name in missing)
+            raise SchemaContractError(
+                f"Signal schema {schema} is missing {len(missing)} column(s) this code "
+                f"reads:\n\n{listed}\n"
+                f"Reading this snapshot would silently mis-parse the archive, so the run "
+                f"is aborted. Update the column lists in src/signal_archive/extract.py to "
+                f"match Signal's current schema.",
+                schema=schema,
+                missing=missing,
+            )
+
         if schema > cfg.known_signal_schema and not allow_unknown_schema:
-            raise SnapshotError(
-                f"Signal schema {schema} is newer than the version this code was written "
-                f"against ({cfg.known_signal_schema}). Signal migrates often, and a loud "
-                f"failure beats a silent mis-parse. Re-run with --allow-unknown-schema "
-                f"once you have checked that the schema is still compatible."
+            raise SchemaVersionError(
+                f"Signal schema {schema} is newer than the version this code was verified "
+                f"against ({cfg.known_signal_schema}).\n\n"
+                f"  Every column this code reads is still present, so this is likely "
+                f"safe.\n"
+                f"  A column check cannot see structure inside messages.json, though, so "
+                f"the run stops for a human.\n\n"
+                f"  Re-run with --allow-unknown-schema --dry-run to check the merge, then "
+                f"set\n"
+                f"  known_signal_schema = {schema} in config.toml. See 'Updating for a "
+                f"new Signal schema' in README.md.",
+                schema=schema,
             )
 
         count = conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0]

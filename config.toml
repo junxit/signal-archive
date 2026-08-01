@@ -24,10 +24,15 @@ archive_disappearing = true
 # flags the entire archive as vanished.
 sanity_drop_pct = 20
 
-# Signal's schema version (PRAGMA user_version) that this code was written against.
-# A higher version aborts the sync unless --allow-unknown-schema: Signal migrates
-# often, and a loud failure beats a silent mis-parse.
-known_signal_schema = 1730
+# Signal's schema version (PRAGMA user_version) that a human has reviewed this code
+# against. A higher version aborts the sync unless --allow-unknown-schema: Signal
+# migrates often, and a loud failure beats a silent mis-parse.
+#
+# This is a record of what has been reviewed, not the actual safety check. The real
+# guard is the column contract in snapshot.check_schema_contract(), which verifies every
+# column extract.py reads is still present and aborts unconditionally if one is not.
+# See "Updating for a new Signal schema" in README.md before raising this.
+known_signal_schema = 1740
 
 # message_attachments (and thus exact message->blob linkage) requires >= 1360.
 min_signal_schema = 1360

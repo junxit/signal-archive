@@ -21,15 +21,32 @@ from signal_archive import config  # noqa: E402
 OUR_ACI = "11111111-1111-1111-1111-111111111111"
 THEIR_ACI = "22222222-2222-2222-2222-222222222222"
 
+# Kept in step with known_signal_schema in the `workspace` fixture below, so the default
+# snapshot sits exactly on the verified version and neither schema gate fires.
+KNOWN_SCHEMA = 1740
+
 
 class SnapshotBuilder:
-    """Builds a synthetic decrypted Signal snapshot."""
+    """Builds a synthetic decrypted Signal snapshot.
 
-    def __init__(self, path: Path) -> None:
+    Args:
+        path: Where to write the snapshot.
+        user_version: Signal's ``PRAGMA user_version``, for exercising the schema gates.
+        drop_columns: ``table.column`` names to omit, for exercising the column contract.
+    """
+
+    def __init__(
+        self,
+        path: Path,
+        *,
+        user_version: int = KNOWN_SCHEMA,
+        drop_columns: tuple[str, ...] = (),
+    ) -> None:
         # Each builder produces a fresh snapshot representing Signal's state *now*, so
         # rebuilding over an existing path replaces it rather than accumulating.
         path.unlink(missing_ok=True)
         self.path = path
+        self.dropped = drop_columns
         self.conn = sqlite3.connect(path)
         self.conn.executescript(
             """
@@ -56,9 +73,12 @@ class SnapshotBuilder:
                 height INTEGER, width INTEGER, version INTEGER, pending INTEGER,
                 PRIMARY KEY (messageId, editHistoryIndex, attachmentType, orderInMessage)
             );
-            PRAGMA user_version = 1730;
             """
         )
+        for spec in drop_columns:
+            table, column = spec.split(".", 1)
+            self.conn.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+        self.conn.execute(f"PRAGMA user_version = {int(user_version)}")
         self.conn.execute(
             "INSERT INTO items (id, json) VALUES ('uuid_id', ?)",
             (json.dumps({"id": "uuid_id", "value": f"{OUR_ACI}.1"}),),
@@ -186,7 +206,7 @@ html_out = "out/html"
 [sync]
 archive_disappearing = true
 sanity_drop_pct = 20
-known_signal_schema = 1730
+known_signal_schema = 1740
 min_signal_schema = 1360
 delete_snapshot = false
 """

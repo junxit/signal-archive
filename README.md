@@ -118,8 +118,12 @@ free — a steady-state sync writes nothing and takes ~8s.
 - **Crash safety.** Media is written *before* the transaction commits, so a crash can only
   leave an orphan file (reclaimed by `gc`) — never a database row pointing at a file that
   does not exist. The merge runs in one `BEGIN IMMEDIATE` transaction.
-- **Schema guard.** Signal migrates often. A schema newer than `known_signal_schema` aborts
-  the run rather than risking a silent mis-parse.
+- **Schema guard.** Signal migrates often, so two checks stand between a new migration and
+  a mis-parsed archive. The *column contract* verifies that every column `extract.py` reads
+  still exists, and aborts unconditionally if one does not — `--allow-unknown-schema` cannot
+  wave it through. The *version gate* additionally stops on any schema newer than
+  `known_signal_schema`, because a column check cannot see structure inside `messages.json`.
+  See [Updating for a new Signal schema](#updating-for-a-new-signal-schema).
 
 ## Privacy
 
@@ -144,8 +148,30 @@ thing protecting them at rest.
 
 ## Requirements
 
-- `brew install --HEAD tbvdm/tap/sigtop` (verified against Signal Desktop 8.18, schema 1730)
+- `brew install --HEAD tbvdm/tap/sigtop` (verified against Signal Desktop 8.21, schema 1740)
 - Python ≥3.13, `uv`
+
+## Updating for a new Signal schema
+
+Signal ships migrations regularly, so `sync` will eventually stop with *"Signal schema N is
+newer than the version this code was verified against"*. That is the guard working. To
+clear it:
+
+1. **Check the contract passed.** The abort message says so explicitly. If it reports
+   missing columns instead, that is a `SchemaContractError` — Signal renamed or dropped
+   something, and the column lists at the top of `src/signal_archive/extract.py` need
+   updating before anything else.
+2. **Read the migration.** Signal's migrations live in
+   [`ts/sql/migrations/`](https://github.com/signalapp/Signal-Desktop/tree/main/ts/sql/migrations),
+   named `<version>-<description>.ts`. Look for writes to `messages`, `conversations`,
+   `items`, or `message_attachments`, and for changes to the JSON blob in `messages.json` —
+   the blob is where the column contract is blind.
+3. **Dry-run it.** `uv run signal-archive sync --allow-unknown-schema --dry-run`. Check the
+   reported counts are plausible: a large jump in *updated* conversations or messages means
+   the migration rewrote rows, which is worth understanding before it lands in the archive.
+4. **Bump.** Set `known_signal_schema = N` in `config.toml`, and the matching
+   `known_signal_schema` and `KNOWN_SCHEMA` in `tests/conftest.py`. Note the Signal Desktop
+   version above, and add a changelog entry.
 
 ## License
 

@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.2.0 — 2026-07-31
+
+fix: support Signal schema 1740
+  Signal Desktop 8.21 migrated 1730 -> 1740, which the schema guard correctly refused.
+  Migration 1740-cleanup-groups rewrites json/members/name on GroupV2 conversations you
+  have left where messages were already deleted — the conversations table being one this
+  code reads with a fixed column list. Verified against a live snapshot before bumping:
+  every column read is still present, every messages.json key the extractor uses is
+  unchanged. merge.py already coalesces a NULL title over an existing one, so a cleaned
+  group cannot blank an archived title anyway.
+
+feat: column contract, checked on every run
+  The version number only records what a human has reviewed. The actual check is now
+  snapshot.check_schema_contract(), which verifies every column extract.py reads is still
+  present and aborts if one is not. Unlike the version gate it is not bypassable by
+  --allow-unknown-schema: that flag means "I reviewed this migration", not "read the
+  database regardless of whether the columns are there". The column lists it checks are
+  now declared once at the top of extract.py and the queries are built from them, so the
+  contract cannot drift from what is actually read.
+
+fix: clean abort when the schema guard fires
+  A schema mismatch surfaced as a raw traceback (only SanityGateError was routed through
+  _die), left the decrypted snapshot on disk because cleanup sat past the raise, and
+  recorded nothing in sync_runs because the run row was inserted after validation. All
+  three now behave: one-line error, snapshot removed per delete_snapshot, failed run
+  recorded with the detected schema version.
+
+fix: record real sigtop provenance
+  sigtop has no version command — -v, version, and help all exit non-zero — so every
+  sync_runs row had stored the literal string "sigtop: invalid command: -v" as its
+  provenance. Now reads the Homebrew version, falling back to a hash of the binary, then
+  to "unknown". Never records an error string. Existing rows are left as they are.
+
+test: cover the schema guard
+  The gate had no tests at all. Adds tests/test_snapshot.py over the version floor and
+  ceiling, the override flag, a missing required column (including that the override
+  cannot bypass it), a dropped table, and a dropped non-required column still being
+  tolerated by the introspected messages read.
+
 ## 0.1.0 — 2026-07-13
 
 Initial release.

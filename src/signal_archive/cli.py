@@ -24,6 +24,20 @@ def _die(message: str) -> None:
     raise typer.Exit(1)
 
 
+def _record_aborted_run(conn: sqlite3.Connection, exc: snapshot.SnapshotError) -> None:
+    """Record a run that aborted before the merge, so the failure leaves a trace.
+
+    The main ``sync_runs`` insert happens after the snapshot is validated, so without this
+    a schema or sanity abort would be invisible in the run history.
+    """
+    now = db.utcnow()
+    conn.execute(
+        "INSERT INTO sync_runs (started_at, finished_at, status, archive_schema_version, "
+        "signal_schema_version, error) VALUES (?, ?, 'failed', ?, ?, ?)",
+        (now, now, ARCHIVE_SCHEMA_VERSION, exc.schema, str(exc)),
+    )
+
+
 def _lock(cfg: config.Config):
     """Take an exclusive lock so two syncs cannot run at once."""
     cfg.work_dir.mkdir(parents=True, exist_ok=True)
@@ -61,7 +75,19 @@ def sync(
 
         typer.echo("decrypting Signal database...")
         path = snapshot.export(cfg)
-        info = snapshot.inspect(cfg, path, allow_unknown_schema=allow_unknown_schema)
+
+        def abort(exc: snapshot.SnapshotError) -> None:
+            """Record the failure, drop the plaintext snapshot, and exit cleanly."""
+            _record_aborted_run(conn, exc)
+            if cfg.delete_snapshot and not keep_snapshot:
+                # Nothing is lost: a re-run re-decrypts from Signal.
+                path.unlink(missing_ok=True)
+            _die(str(exc))
+
+        try:
+            info = snapshot.inspect(cfg, path, allow_unknown_schema=allow_unknown_schema)
+        except snapshot.SnapshotError as exc:
+            abort(exc)
         typer.echo(
             f"  snapshot: {info.message_count:,} messages, "
             f"{info.size_bytes / 1e6:.0f} MB, Signal schema {info.signal_schema}"
@@ -71,7 +97,7 @@ def sync(
             try:
                 snapshot.sanity_gate(conn, info, cfg)
             except snapshot.SanityGateError as exc:
-                _die(str(exc))
+                abort(exc)
 
         cur = conn.execute(
             "INSERT INTO sync_runs (started_at, status, archive_schema_version, "

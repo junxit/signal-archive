@@ -11,6 +11,35 @@ from typing import Any
 from . import keys
 from .db import columns
 
+# The columns this module reads out of Signal's snapshot. Signal migrates often, so these
+# are declared once here and checked against the live snapshot by
+# :func:`signal_archive.snapshot.check_schema_contract` before any of them are read.
+ITEM_COLUMNS = ("id", "json")
+
+CONVERSATION_COLUMNS = (
+    "id", "json", "active_at", "type", "name", "profileName", "profileFullName",
+    "e164", "serviceId", "groupId",
+)
+
+ATTACHMENT_COLUMNS = (
+    "editHistoryIndex", "attachmentType", "orderInMessage", "path", "localKey",
+    "version", "size", "contentType", "fileName", "caption", "width", "height",
+    "blurHash", "plaintextHash",
+)
+
+# Read best-effort: the query is filtered against the live columns and every consumer uses
+# ``.get``, so a column Signal drops degrades to None rather than failing the run. Only
+# REQUIRED_MESSAGE_COLUMNS are load-bearing enough that their absence would corrupt output.
+MESSAGE_COLUMNS = (
+    "id", "conversationId", "type", "body", "sent_at", "received_at",
+    "received_at_ms", "serverTimestamp", "timestamp", "serverGuid", "source",
+    "sourceServiceId", "sourceDevice", "readStatus", "seenStatus", "expireTimer",
+    "expires_at", "expirationStartTimestamp", "hasAttachments", "isViewOnce",
+    "storyId", "json",
+)
+
+REQUIRED_MESSAGE_COLUMNS = ("id", "conversationId", "type", "sent_at", "json")
+
 
 @dataclass(frozen=True)
 class Conversation:
@@ -122,11 +151,7 @@ def conversations(conn: sqlite3.Connection) -> dict[str, Conversation]:
         A mapping of Signal conversation id to :class:`Conversation`.
     """
     out: dict[str, Conversation] = {}
-    for row in conn.execute(
-        "SELECT id, json, active_at, type, name, profileName, profileFullName, "
-        "       e164, serviceId, groupId "
-        "FROM conversations"
-    ):
+    for row in conn.execute(f"SELECT {', '.join(CONVERSATION_COLUMNS)} FROM conversations"):
         kind = "group" if row["type"] == "group" else "direct"
         key = keys.conv_key(
             kind=row["type"],
@@ -163,9 +188,7 @@ def _reactor_key(from_id: str, convs: dict[str, Conversation]) -> str:
 
 def _attachments(conn: sqlite3.Connection, message_id: str) -> list[Attachment]:
     rows = conn.execute(
-        "SELECT editHistoryIndex, attachmentType, orderInMessage, path, localKey, "
-        "       version, size, contentType, fileName, caption, width, height, "
-        "       blurHash, plaintextHash "
+        f"SELECT {', '.join(ATTACHMENT_COLUMNS)} "
         "FROM message_attachments WHERE messageId = ? "
         "ORDER BY editHistoryIndex, attachmentType, orderInMessage",
         (message_id,),
@@ -211,14 +234,7 @@ def messages(
         Each message, with reactions, attachments, edits, and previews resolved.
     """
     have = columns(conn, "messages")
-    wanted = [
-        "id", "conversationId", "type", "body", "sent_at", "received_at",
-        "received_at_ms", "serverTimestamp", "timestamp", "serverGuid", "source",
-        "sourceServiceId", "sourceDevice", "readStatus", "seenStatus", "expireTimer",
-        "expires_at", "expirationStartTimestamp", "hasAttachments", "isViewOnce",
-        "storyId", "json",
-    ]
-    select = [c for c in wanted if c in have]
+    select = [c for c in MESSAGE_COLUMNS if c in have]
 
     for row in conn.execute(f"SELECT {', '.join(select)} FROM messages"):
         r = dict(row)
