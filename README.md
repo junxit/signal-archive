@@ -148,7 +148,7 @@ thing protecting them at rest.
 
 ## Requirements
 
-- `brew install --HEAD tbvdm/tap/sigtop` (verified against Signal Desktop 8.21, schema 1740)
+- `brew install --HEAD tbvdm/tap/sigtop` (verified against Signal Desktop 8.22, schema 1760)
 - Python ≥3.13, `uv`
 
 ## Updating for a new Signal schema
@@ -169,9 +169,9 @@ clear it:
 3. **Dry-run it.** `uv run signal-archive sync --allow-unknown-schema --dry-run`. Check the
    reported counts are plausible: a large jump in *updated* conversations or messages means
    the migration rewrote rows, which is worth understanding before it lands in the archive.
-4. **Bump.** Set `known_signal_schema = N` in `config.toml`, and the matching
-   `known_signal_schema` and `KNOWN_SCHEMA` in `tests/conftest.py`. Note the Signal Desktop
-   version above, and add a changelog entry.
+4. **Bump.** Set `known_signal_schema = N` in `config.toml` and `KNOWN_SCHEMA` in
+   `tests/conftest.py` — `test_config_and_test_schema_agree` fails until the two match. Note
+   the Signal Desktop version above, and add a changelog entry.
 
 ## License
 

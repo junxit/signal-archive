@@ -8,10 +8,11 @@ contract that checks whether the columns the extractor reads still exist.
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 
 import pytest
 
-from signal_archive import extract, snapshot
+from signal_archive import config, extract, snapshot
 
 from conftest import KNOWN_SCHEMA, SnapshotBuilder
 
@@ -83,6 +84,20 @@ def test_missing_required_column_is_not_bypassable(cfg, workspace):
         snapshot.inspect(cfg, path, allow_unknown_schema=True)
 
 
+def test_missing_attachment_filter_column_aborts(cfg, workspace):
+    """A column used only in a WHERE clause is still part of the contract.
+
+    _attachments() filters on messageId without reading it into Attachment. Left out of
+    the contract, a rename would pass the check and then fail the query mid-merge with a
+    raw OperationalError instead of aborting cleanly.
+    """
+    assert "messageId" in extract.ATTACHMENT_COLUMNS
+    path = build(workspace, drop_columns=("message_attachments.messageId",))
+    with pytest.raises(snapshot.SchemaContractError) as exc:
+        snapshot.inspect(cfg, path)
+    assert exc.value.missing == ["message_attachments.messageId"]
+
+
 def test_missing_optional_message_column_is_tolerated(cfg, workspace):
     """messages is read defensively, so a non-load-bearing column may vanish.
 
@@ -113,6 +128,16 @@ def test_contract_reports_a_dropped_table(cfg, workspace):
     with pytest.raises(snapshot.SchemaContractError) as exc:
         snapshot.inspect(cfg, path)
     assert exc.value.missing == ["message_attachments.*"]
+
+
+def test_config_and_test_schema_agree():
+    """The shipped config.toml and this suite must name the same reviewed schema.
+
+    Both are bumped by hand when a migration is reviewed. Without this, the suite would
+    keep passing against a version the shipped config does not actually allow.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    assert config.load(repo_root).known_signal_schema == KNOWN_SCHEMA
 
 
 def test_sigtop_version_is_never_an_error_string():

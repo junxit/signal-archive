@@ -21,9 +21,10 @@ from signal_archive import config  # noqa: E402
 OUR_ACI = "11111111-1111-1111-1111-111111111111"
 THEIR_ACI = "22222222-2222-2222-2222-222222222222"
 
-# Kept in step with known_signal_schema in the `workspace` fixture below, so the default
-# snapshot sits exactly on the verified version and neither schema gate fires.
-KNOWN_SCHEMA = 1740
+# The single source for the `workspace` fixture's known_signal_schema below, so the default
+# snapshot sits exactly on the verified version and neither schema gate fires. Kept in step
+# with config.toml by test_snapshot.test_config_and_test_schema_agree.
+KNOWN_SCHEMA = 1760
 
 
 class SnapshotBuilder:
@@ -77,13 +78,48 @@ class SnapshotBuilder:
         )
         for spec in drop_columns:
             table, column = spec.split(".", 1)
-            self.conn.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+            try:
+                self.conn.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+            except sqlite3.OperationalError:
+                # SQLite refuses to drop a PRIMARY KEY or indexed column, and several
+                # contract columns are in message_attachments' PK. Signal would need a
+                # table rebuild to drop one too, so mirror that.
+                self._rebuild_without(table, column)
         self.conn.execute(f"PRAGMA user_version = {int(user_version)}")
         self.conn.execute(
             "INSERT INTO items (id, json) VALUES ('uuid_id', ?)",
             (json.dumps({"id": "uuid_id", "value": f"{OUR_ACI}.1"}),),
         )
         self.conversation("conv-1", service_id=THEIR_ACI, name="Alice")
+
+    def _rebuild_without(self, table: str, column: str) -> None:
+        """Recreate a table without one column, for columns SQLite refuses to drop.
+
+        The replacement carries the surviving columns and their declared types but no
+        PRIMARY KEY, which is what makes dropping a key member possible at all. Only the
+        column contract reads these tables, and it reads ``PRAGMA table_info``.
+
+        Args:
+            table: The table to rebuild.
+            column: The column to leave out.
+
+        Raises:
+            ValueError: If the column is not present, which would otherwise rebuild an
+                identical table and let a typo'd test pass vacuously.
+        """
+        info = self.conn.execute(f"PRAGMA table_info({table})").fetchall()
+        surviving = [(row[1], row[2]) for row in info if row[1] != column]
+        if len(surviving) == len(info):
+            raise ValueError(f"{table} has no column {column} to drop")
+
+        names = ", ".join(name for name, _ in surviving)
+        declarations = ", ".join(f"{name} {decl}" for name, decl in surviving)
+        self.conn.executescript(
+            f"CREATE TABLE {table}__new ({declarations});"
+            f"INSERT INTO {table}__new ({names}) SELECT {names} FROM {table};"
+            f"DROP TABLE {table};"
+            f"ALTER TABLE {table}__new RENAME TO {table};"
+        )
 
     def conversation(
         self,
@@ -206,7 +242,7 @@ html_out = "out/html"
 [sync]
 archive_disappearing = true
 sanity_drop_pct = 20
-known_signal_schema = 1740
+known_signal_schema = {KNOWN_SCHEMA}
 min_signal_schema = 1360
 delete_snapshot = false
 """

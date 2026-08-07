@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.1 — 2026-08-06
+
+fix: support Signal schema 1760
+  Signal Desktop 8.22 migrated 1740 -> 1760 and the version gate correctly stopped the
+  sync. Both migrations were read before bumping. 1750-fts-url only rebuilds Signal's own
+  messages_fts index (sqlcipher 4.0.2 added URL tokenizing); this code never reads that
+  table and maintains its own. 1760-delete-story-reply-attachment does rewrite
+  messages.json — the gate's blind spot — stripping storyReplyContext.attachment from
+  story replies, but the extractor never reads that key. A dry run confirmed it: no churn
+  beyond ordinary new traffic.
+
+  storyReplyContext is deliberately not added to keys.VOLATILE_JSON_KEYS. That set is for
+  fields Signal rewrites on every receipt; a one-time migration does not belong in it, and
+  adding it would blind the fingerprint to genuine story-reply changes. Where the
+  migration matches rows, those messages count as updated with their prior JSON retained
+  in message_json_history — non-destructive either way.
+
+fix: cover message_attachments.messageId in the column contract
+  extract._attachments() filters on messageId but it was absent from ATTACHMENT_COLUMNS,
+  so the contract passed on a snapshot without it and the query then failed mid-merge with
+  a raw OperationalError — exactly the failure the contract exists to turn into a clean
+  abort. Now listed, and therefore also selected; Attachment is built by named access, so
+  the extra column is inert.
+
+test: stop the reviewed schema version from drifting
+  known_signal_schema lived in three places — config.toml and twice in tests/conftest.py —
+  with nothing but the README keeping them in step. The fixture now interpolates
+  KNOWN_SCHEMA, and a test asserts config.toml agrees with it, so the suite can no longer
+  pass against a version the shipped config does not allow. SnapshotBuilder can also now
+  drop a PRIMARY KEY column by rebuilding the table, which SQLite refuses to do directly;
+  without that, four of the contract's message_attachments columns were untestable.
+
 ## 0.2.0 — 2026-07-31
 
 fix: support Signal schema 1740

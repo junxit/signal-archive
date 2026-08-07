@@ -21,10 +21,13 @@ CONVERSATION_COLUMNS = (
     "e164", "serviceId", "groupId",
 )
 
+# messageId is filtered on rather than read into Attachment, but it is listed here so the
+# contract covers it: without that, a rename would pass the check and then fail the query
+# mid-merge with a raw OperationalError instead of aborting cleanly.
 ATTACHMENT_COLUMNS = (
-    "editHistoryIndex", "attachmentType", "orderInMessage", "path", "localKey",
-    "version", "size", "contentType", "fileName", "caption", "width", "height",
-    "blurHash", "plaintextHash",
+    "messageId", "editHistoryIndex", "attachmentType", "orderInMessage", "path",
+    "localKey", "version", "size", "contentType", "fileName", "caption", "width",
+    "height", "blurHash", "plaintextHash",
 )
 
 # Read best-effort: the query is filtered against the live columns and every consumer uses
