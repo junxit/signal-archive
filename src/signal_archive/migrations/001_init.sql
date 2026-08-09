@@ -154,7 +154,7 @@ CREATE TABLE message_versions (
     body               TEXT,
     body_hash          TEXT NOT NULL,
     version_sent_at    INTEGER,
-    edit_history_index INTEGER,  -- Signal's index; NULL if we synthesised it
+    edit_history_index INTEGER,  -- Signal's index; NULL if we synthesized it
     origin             TEXT NOT NULL,  -- signal_current | signal_edit_history
                                        -- | archive_observed | long_message_attachment
     first_seen_run     INTEGER NOT NULL,

@@ -110,4 +110,4 @@ feat: safety rails
   Refuses to run while Signal Desktop is open; read-only against Signal's directory;
   sanity gate aborts if the message count drops >20% vs the last run (a re-link or reset);
   media written before the transaction commits so a crash can only orphan a file, never
-  dangle a row; schema guard aborts on an unrecognised Signal migration.
+  dangle a row; schema guard aborts on an unrecognized Signal migration.
