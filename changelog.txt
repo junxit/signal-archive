@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.2 — 2026-08-23
+
+fix: support Signal schema 1770
+  Signal Desktop 8.24 migrated 1760 -> 1770 and the version gate stopped the sync.
+  1770-add-blocked-at rewrites three rows in the items table — blocked, blocked-uuids,
+  and blocked-groups — turning each flat list of identifiers into objects carrying a
+  blockedAt timestamp. items is a table this code reads, but only ever the single
+  'uuid_id' row it takes our own ACI from; the three rewritten rows are never read, and
+  the archive has no concept of blocking at all. No column was added, dropped, or
+  renamed, and unlike 1760 nothing writes messages.json, so there is not even a
+  fingerprint effect to reason about. A dry run confirmed it: no churn beyond ordinary
+  new traffic.
+
 ## 0.2.1 — 2026-08-06
 
 fix: support Signal schema 1760

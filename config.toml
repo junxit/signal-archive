@@ -32,7 +32,7 @@ sanity_drop_pct = 20
 # guard is the column contract in snapshot.check_schema_contract(), which verifies every
 # column extract.py reads is still present and aborts unconditionally if one is not.
 # See "Updating for a new Signal schema" in README.md before raising this.
-known_signal_schema = 1760
+known_signal_schema = 1770
 
 # message_attachments (and thus exact message->blob linkage) requires >= 1360.
 min_signal_schema = 1360
