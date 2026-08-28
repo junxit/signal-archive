@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.3 — 2026-08-28
+
+fix: support Signal schema 1780
+  Signal Desktop 8.25 migrated 1770 -> 1780 and the version gate stopped the sync.
+  1780-fts-reindex is a single statement rebuilding Signal's own messages_fts index,
+  because sqlcipher 4.0.5 changed token offsets — the same shape as 1750-fts-url. This
+  code never reads that table, and open_snapshot() documents why it must not: Signal's
+  FTS uses a signal_tokenizer registered in-process by Electron that plain sqlite3
+  cannot load. The archive maintains its own FTS over its own copy of the bodies. No
+  column was added, dropped, or renamed, and nothing writes messages.json,
+  conversations, items, or message_attachments, so there is no fingerprint effect. A
+  dry run confirmed it: no churn beyond ordinary new traffic.
+
 ## 0.2.2 — 2026-08-23
 
 fix: support Signal schema 1770
