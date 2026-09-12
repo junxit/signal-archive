@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.4 — 2026-09-12
+
+fix: support Signal schema 1800
+  Signal Desktop 8.27 migrated 1780 -> 1800 and the version gate stopped the sync. Both
+  migrations were read before bumping. 1800-deleted-fields-for-defunct-call-links adds an
+  addedAt column to defunctCallLinks, drops the rows with neither adminKey nor storageID,
+  backfills the rest, and indexes defunctCallLinks(addedAt) and callLinks(deletedAt). The
+  archive reads neither table and has no concept of call links, so it is inert here.
+
+  1790-notify-for-mentions-if-muted does rewrite conversations.json — the gate's blind
+  spot — replacing dontNotifyForMentionsIfMuted with its inverse notifyForMentionsIfMuted,
+  removing the old key everywhere it was set and writing the new one only where the old
+  value was 1. The extractor reads neither key, but conversations.fingerprint covers the
+  whole json blob, so the rewrite does move fingerprints. Every changed conversation was
+  diffed field-by-field against the archive before bumping: the only movement attributable
+  to the migration is the removed key and the added one, the rest being ordinary
+  profileKeyCredential refreshes, storage-service bumps, and lastMessage/active_at traffic.
+  A conversation fingerprint change only refreshes src_json and bumps last_changed_run —
+  conversations have no json-history table — so this is non-destructive. The dry run showed
+  no message-side effect beyond ordinary new traffic.
+
+  Neither mentions key is added to keys.VOLATILE_JSON_KEYS, for the same reason
+  storyReplyContext was not in 0.2.1: that set is for fields Signal rewrites on every
+  receipt, and a one-time migration does not belong in it.
+
 ## 0.2.3 — 2026-08-28
 
 fix: support Signal schema 1780

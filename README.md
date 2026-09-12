@@ -148,7 +148,7 @@ thing protecting them at rest.
 
 ## Requirements
 
-- `brew install --HEAD tbvdm/tap/sigtop` (verified against Signal Desktop 8.25, schema 1780)
+- `brew install --HEAD tbvdm/tap/sigtop` (verified against Signal Desktop 8.27, schema 1800)
 - Python ≥3.13, `uv`
 
 ## Updating for a new Signal schema
