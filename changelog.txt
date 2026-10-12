@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.2.5 — 2026-10-11
+
+fix: support Signal schema 1830
+  Signal Desktop 8.30 migrated 1800 -> 1830 and the version gate stopped the sync. All
+  three migrations were read before bumping, and the one that could have mattered was
+  checked against a live snapshot rather than only reasoned about.
+
+  1810-sync-conversation-group-id copies json.groupId into the conversations.groupId
+  column on any group where the two disagree, because updateConversation never wrote the
+  column. That rewrites the value of a column this code reads, which the column contract
+  cannot see, and an identity column rather than a display one: groupId is what a group's
+  conv_key is built from, and every message's msg_key hashes its conv_key. Had any
+  group's column moved, its whole history would have re-inserted under a new key with the
+  old rows flagged vanished — a duplicate rather than a loss, but exactly what the
+  re-link invariant exists to prevent. Checked from both sides before bumping: no
+  archived group's column disagreed with its json as of the last 1800 sync, no
+  conversation in the snapshot derived a different key through 1810, and every message
+  the dry run counted as new was sent after the last successful run.
+
+  1820-persist-waveform adds message_attachments.audioWaveform. The extractor selects a
+  fixed column list, so an added column is invisible to it, and nothing is lost by
+  ignoring it: a waveform is derived from the voice note's audio, which is archived.
+
+  1830-fix-salt-storage rewrites the single items row authCredentialSalt from a
+  serialized Buffer to base64. items is read, but only ever the uuid_id row our ACI comes
+  from, which still resolves.
+
+  No column was dropped or renamed, and nothing writes messages.json. The dry run showed
+  no churn beyond ordinary new traffic.
+
 ## 0.2.4 — 2026-09-12
 
 fix: support Signal schema 1800
