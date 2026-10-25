@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.6 — 2026-10-25
+
+fix: cryptography 49.0.0 -> 50.0.2
+  GHSA-g6cj-pr64-35w5: PKCS#7 EnvelopedData decryption exposed a Bleichenbacher
+  oracle through distinguishable errors. This tool decrypts the local Signal
+  database key, so cryptography is the dependency here that most warrants being
+  current; its floor moves from >=44 to >=50.
+
+  Nothing in the archive path uses PKCS#7, so no stored message was at risk.
+  The jump spans six majors, which reads larger than it is: this code calls
+  AES-GCM and the SQLCipher key derivation, neither of which changed. 34 tests
+  pass, and the wheel and sdist build.
+
+  Closes the repository's one Dependabot alert.
+
 ## 0.2.5 — 2026-10-11
 
 fix: support Signal schema 1830
