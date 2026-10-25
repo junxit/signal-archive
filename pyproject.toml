@@ -6,7 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "typer>=0.15",
     "jinja2>=3.1",
-    "cryptography>=44",
+    "cryptography>=50",  # GHSA-g6cj-pr64-35w5 PKCS#7 Bleichenbacher oracle
 ]
 
 [project.scripts]
