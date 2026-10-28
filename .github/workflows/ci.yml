@@ -1,0 +1,45 @@
+# Runs the test suite on every push to master and every pull request, Dependabot's included.
+#
+# Everything a run installs is pinned, so CI never picks up a release nobody chose: the runner
+# image and each action (by commit SHA; Dependabot proposes bumps), and by hand, Go, sigtop, uv,
+# and Python. Python packages come strictly from uv.lock.
+#
+# sigtop is built because snapshot.inspect() records the installed sigtop's identity, and the
+# schema-gate tests run through it. It is pinned to the commit the local Homebrew build was made
+# from (`brew list --versions sigtop`), so bump the two together; from 2026-07-21 on, the command
+# lives at github.com/tbvdm/sigtop/cmd/sigtop. no_libsecret leaves out the Linux keyring backend,
+# which CI never decrypts with.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.3"
+          cache: false
+
+      - name: Build sigtop
+        run: go install -tags no_libsecret github.com/tbvdm/sigtop@12f3a3ce96680801e67bedffaeddc82689722b39
+
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.13.6"
+          python-version: "3.13.11"
+
+      - run: uv sync --locked
+      - run: uv run pytest

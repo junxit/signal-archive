@@ -1,8 +1,9 @@
 # Dependabot version updates: a weekly check of the Python dependencies (pyproject.toml and
-# uv.lock). Minor and patch bumps share one pull request, and each major bump gets its own, since
-# a major is the change most likely to break something. No workflow runs on a pull request, so
-# run the test suite on a proposal's branch before merging it. Security updates are switched on
-# in the repository settings.
+# uv.lock) and of the actions the CI workflow pins. Minor and patch bumps share one pull request
+# per ecosystem, and each major bump gets its own, since a major is the change most likely to
+# break something. CI runs the test suite on every pull request, so wait for it to pass before
+# merging. Go, sigtop, uv, and Python are pinned by hand in the workflow; Dependabot does not
+# see them. Security updates are switched on in the repository settings.
 version: 2
 updates:
   - package-ecosystem: "uv"
@@ -13,6 +14,19 @@ updates:
       prefix: "chore"
     groups:
       python-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+    groups:
+      actions-minor-and-patch:
         patterns:
           - "*"
         update-types:
