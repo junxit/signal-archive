@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.7 — 2026-10-29
+
+fix: support Signal schema 1840
+  Signal Desktop 8.33 migrated 1830 -> 1840 and the version gate stopped the sync. The
+  column contract passed, and the one migration in the gap was read before bumping.
+
+  1840-transcoding is a single ALTER TABLE adding
+  message_attachments.transcodingTargetQuality, which marks an outgoing video Signal has
+  yet to transcode and the quality, Low or High, to transcode it to. Signal clears it
+  once the transcode is done and writes the transcoded file into the attachment. The
+  migration rewrites no row and touches no other table, and the live snapshot's schema
+  matches it. The extractor selects a fixed column list, so an added column is invisible
+  to it, and nothing is lost by ignoring this one: it marks pending work, not message
+  content. A dry run against a live snapshot showed no churn.
+
+chore: bump typer 0.26.8 -> 0.27.3
+  Dependabot's grouped minor-and-patch update. Only uv.lock moves; the floor in
+  pyproject.toml is unchanged.
+
+chore: run the test suite in CI
+  .github/workflows/ci.yml runs pytest on every push to the default branch and every pull
+  request, Dependabot's included. Everything it installs is pinned: the runner image, the
+  actions by commit SHA, Go, uv, and Python by hand, and Python packages strictly from
+  uv.lock. It builds sigtop from the commit the local Homebrew build was made from,
+  because snapshot.inspect() records the installed sigtop and the schema-gate tests run
+  through it. dependabot.yml now also proposes bumps for the pinned actions.
+
+chore: rename the default branch from master to main
+  CI's push trigger and the README follow it. GitHub redirects the old name, so existing
+  links and clones keep working; another clone catches up with
+  `git branch -m master main && git fetch origin && git branch -u origin/main main`.
+
 ## 0.2.6 — 2026-10-25
 
 fix: cryptography 49.0.0 -> 50.0.2
