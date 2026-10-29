@@ -190,7 +190,7 @@ reactions, a re-link merges rather than duplicating, a collapsed snapshot aborts
 merge rolls back completely.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same suite on every push
-to `master` and every pull request, Dependabot's included. It installs strictly from
+to `main` and every pull request, Dependabot's included. It installs strictly from
 `uv.lock`, and builds sigtop from a pinned commit, since `snapshot.inspect()` records which
 sigtop produced a snapshot and the schema-gate tests run through it. The pin matches the
 local Homebrew build (`brew list --versions sigtop`); when you upgrade sigtop, bump it too.

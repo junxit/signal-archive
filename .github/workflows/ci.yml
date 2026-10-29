@@ -1,4 +1,4 @@
-# Runs the test suite on every push to master and every pull request, Dependabot's included.
+# Runs the test suite on every push to main and every pull request, Dependabot's included.
 #
 # Everything a run installs is pinned, so CI never picks up a release nobody chose: the runner
 # image and each action (by commit SHA; Dependabot proposes bumps), and by hand, Go, sigtop, uv,
@@ -13,7 +13,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
 
 permissions:
