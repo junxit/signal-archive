@@ -24,7 +24,7 @@ THEIR_ACI = "22222222-2222-2222-2222-222222222222"
 # The single source for the `workspace` fixture's known_signal_schema below, so the default
 # snapshot sits exactly on the verified version and neither schema gate fires. Kept in step
 # with config.toml by test_snapshot.test_config_and_test_schema_agree.
-KNOWN_SCHEMA = 1840
+KNOWN_SCHEMA = 1870
 
 
 class SnapshotBuilder:
