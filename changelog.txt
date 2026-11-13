@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.2.8 — 2026-11-12
+
+fix: support Signal schema 1870
+  Signal Desktop 8.35 migrated 1840 -> 1870 and the version gate stopped the sync. The
+  column contract passed, and all three migrations in the gap were read before bumping.
+
+  1850-audio-preferences rewrites the two preferred-audio-device rows in items, and
+  1860-favorite-stickers creates a favorite_stickers table. items is only ever read for
+  the uuid_id row our ACI comes from, which still resolves, and nothing here reads the
+  new table.
+
+  1870-account-and-chat-colors adds the account and customChatColors tables and two
+  conversations columns, bubbleColorPreset and customChatColorId; the extractor selects
+  fixed column lists, so none of them is visible to it. It also moves chat colors out of
+  conversations.json, where a JSON_PATCH deletes conversationColor, customColor, and
+  customColorId — the gate's blind spot. The extractor reads none of those keys, and
+  conversation src_json is only stored and fingerprinted, so a conversation the patch
+  matches just moves its fingerprint: src_json refreshes and last_changed_run bumps. The
+  archive keeps only Signal's current conversation json, so the keys drop out of its copy
+  as well; they are display preferences, not message content, and no message row changes.
+  The keys stay out of keys.VOLATILE_JSON_KEYS, as storyReplyContext did in 0.2.1: that
+  set is for fields Signal rewrites on every receipt, and a one-time migration does not
+  belong in it.
+
+  A dry run against a live snapshot showed no churn beyond ordinary new traffic, and
+  every message it counted as new was sent after the last successful run, so no history
+  re-keyed.
+
 ## 0.2.7 — 2026-10-29
 
 fix: support Signal schema 1840
