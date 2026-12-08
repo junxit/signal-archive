@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.9 — 2026-12-08
+
+fix: support Signal schema 1890
+  Signal Desktop 8.37 migrated 1870 -> 1890 and the version gate stopped the sync. The
+  column contract passed, and both migrations in the gap were read before bumping.
+  1880-linked-devices creates a linkedDevices table and 1890-hidden-sticker-packs a
+  hidden_sticker_packs table. Neither alters an existing table, rewrites a row, or
+  touches any JSON, and the extractor reads only items, conversations, messages, and
+  message_attachments. A dry run against a live snapshot showed no churn beyond ordinary
+  new traffic; most conversation churn was the spqr flag dropping out of contacts'
+  capabilities, which comes from Signal's profile data, not a migration.
+
+chore: bump typer 0.27.3 -> 0.29.1 and pytest 9.1.1 -> 9.2.0
+  Dependabot's grouped minor-and-patch update. Only uv.lock moves; the floors in
+  pyproject.toml are unchanged. typer 0.29.0 added pydantic>=2.5.3 to its requirements,
+  so the lock also gains pydantic, pydantic-core, annotated-types, typing-extensions, and
+  typing-inspection; the requirement was checked against typer's metadata on PyPI.
+  Boolean options still parse as flags, so sync --dry-run and the rest behave as before.
+
+chore: bump setup-go 7.0.0 -> 7.1.0 and setup-uv 10.3.2 -> 10.4.0
+  Dependabot's grouped update for the pinned actions. Both stay pinned by commit SHA, and
+  each SHA was checked against its upstream tag.
+
 ## 0.2.8 — 2026-11-12
 
 fix: support Signal schema 1870
