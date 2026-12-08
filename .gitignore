@@ -37,3 +37,8 @@ build/
 .env.*
 !.env.example
 .DS_Store
+
+# Editor swap and backup files. Vim's swap files record the username, hostname, and path.
+*.swp
+*.swo
+*~

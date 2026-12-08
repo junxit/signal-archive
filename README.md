@@ -175,7 +175,7 @@ clear it:
 
 ## License
 
-Proprietary — all rights reserved. See [LICENSE](LICENSE). Copyright © 2026 junxit.
+Source-available — all rights reserved. See [LICENSE](LICENSE). Copyright © 2026 junxit.
 
 ## Tests
 
